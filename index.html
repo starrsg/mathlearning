@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>UTOPIA GX — FULL BOSS MODE</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+:root {
+  --accent: #00ffff;
+  --bg1: radial-gradient(circle at top, #0b1a2a, #020409);
+  --bg2: linear-gradient(135deg, #1a002a, #000);
+  --bg3: linear-gradient(135deg, #001a1a, #000);
+  --text: #e6f7ff;
+  --glass: rgba(20,25,35,0.7);
+  --border: rgba(0,255,255,0.25);
+  --glow: 0 0 18px rgba(0,255,255,0.6);
+}
+
+/* RESET */
+* { box-sizing: border-box; margin:0; padding:0; }
+
+/* BODY */
+body { 
+  font-family: "Segoe UI", system-ui, sans-serif;
+  background: var(--bg1);
+  color: var(--text);
+  overflow: hidden;
+}
+
+/* PARTICLE CANVAS */
+canvas { 
+  position: fixed; inset: 0; z-index:0; 
+}
+
+/* HEADER */
+header {
+  position: relative; z-index:2;
+  padding:14px;
+  text-align:center;
+  font-weight:600; letter-spacing:2px;
+  background: var(--glass);
+  border-bottom: 1px solid var(--border);
+  box-shadow: var(--glow);
+}
+
+/* TOP PANEL */
+.panel {
+  position: relative; z-index:2;
+  display:flex; gap:8px;
+  padding:10px; background: var(--glass);
+}
+
+.url {
+  flex:1; background:#000; color:#0ff;
+  border:1px solid var(--border);
+  padding:8px; border-radius:6px;
+  font-family: monospace;
+}
+
+/* BUTTONS / INPUTS */
+select, input, button {
+  background:#000; color: var(--text);
+  border:1px solid var(--border);
+  padding:8px; border-radius:6px;
+}
+
+button {
+  cursor:pointer;
+  background: linear-gradient(135deg, var(--accent), #3fb7ff);
+  font-weight:600; box-shadow: var(--glow);
+}
+
+iframe {
+  z-index:1;
+  width:100%;
+  height: calc(100vh - 220px);
+  border:none; background:#fff;
+}
+
+/* SETTINGS */
+.settings {
+  position:relative; z-index:2;
+  display:flex; gap:10px; padding:10px;
+  background: var(--glass);
+  backdrop-filter:none;
+  border-top:1px solid var(--border);
+}
+
+/* LOADER */
+.loader {
+  position:fixed; inset:0; z-index:10;
+  background: rgba(5,8,12,0.92);
+  display:flex; align-items:center; justify-content:center;
+  flex-direction:column;
+  opacity:0; pointer-events:none;
+  transition:opacity 0.4s ease;
+}
+
+.loader.active {
+  opacity:1; pointer-events:all;
+}
+
+.ring {
+  width:70px; height:70px;
+  border:2px solid transparent;
+  border-top:2px solid var(--accent);
+  border-radius:50%;
+  animation: spin 1.2s linear infinite;
+}
+
+.bar { width:180px; height:4px; background:#111; margin-top:20px; border-radius:10px; overflow:hidden; }
+.bar span { display:block; height:100%; width:0%; background: var(--accent); animation:load 2s ease forwards; }
+
+.loader p { margin-top:14px; font-size:13px; opacity:0.8; letter-spacing:1px; }
+
+/* ANIMATIONS */
+@keyframes spin { to{ transform:rotate(360deg); } }
+@keyframes load { to{ width:100%; } }
+
+footer {
+  position:fixed; bottom:8px; right:14px; font-size:11px; opacity:0.6; z-index:2;
+}
+</style>
+</head>
+
+<body>
+
+<canvas id="particles"></canvas>
+
+<header>UTOPIA GX — FULL BOSS MODE</header>
+
+<div class="panel">
+  <input id="urlBar" class="url" value="https://duckduckgo.com/" readonly>
+  <select id="engine">
+    <option value="https://duckduckgo.com/?q=">DuckDuckGo</option>
+    <option value="https://www.bing.com/search?q=">Bing</option>
+    <option value="https://search.brave.com/search?q=">Brave</option>
+  </select>
+  <input id="query" placeholder="Search…">
+  <button onclick="run()">Go</button>
+</div>
+
+<iframe id="viewer"></iframe>
+
+<div class="settings">
+  <button onclick="saveTheme()">Save Theme</button>
+  <button onclick="loadTheme()">Load Theme</button>
+  <label>BG <select onchange="setBG(this.value)">
+    <option value="1">Blue</option>
+    <option value="2">Purple</option>
+    <option value="3">Green</option>
+  </select></label>
+  <label>Accent <input type="color" onchange="setAccent(this.value)" value="#00ffff"></label>
+  <button onclick="toggleAudio()">Ambient</button>
+</div>
+
+<div class="loader" id="loader">
+  <div class="ring"></div>
+  <div class="bar"><span></span></div>
+  <p>LOADING WEBSITE…</p>
+</div>
+
+<footer>Press <b>P</b> for PANIC</footer>
+
+<audio id="ambient" loop src="https://assets.mixkit.co/music/preview/mixkit-tech-house-vibes-130.mp3"></audio>
+<audio id="clickSound" src="https://assets.mixkit.co/sfx/preview/mixkit-tech-click-1140.mp3"></audio>
+<audio id="typeSound" src="https://assets.mixkit.co/sfx/preview/mixkit-keyboard-click-1124.mp3"></audio>
+
+<script>
+/* SEARCH + LOADER */
+const viewer = document.getElementById("viewer");
+const loader = document.getElementById("loader");
+const urlBar = document.getElementById("urlBar");
+const engineSelect = document.getElementById("engine");
+const query = document.getElementById("query");
+
+function showLoader(){
+  loader.classList.add("active");
+  const bar = loader.querySelector("span");
+  bar.style.animation="none";
+  bar.offsetHeight; // force restart
+  bar.style.animation="";
+}
+
+function hideLoader(){ setTimeout(()=>loader.classList.remove("active"),300); }
+
+function run(){
+  const q=query.value.trim();
+  if(!q) return;
+  const url=engineSelect.value+encodeURIComponent(q);
+  showLoader();
+  viewer.src=url;
+  urlBar.value=url;
+}
+
+/* LOADER ON IFRAME LOAD */
+viewer.addEventListener("load", hideLoader);
+
+/* PARTICLES */
+const canvas=document.getElementById("particles");
+const ctx=canvas.getContext("2d");
+canvas.width=innerWidth; canvas.height=innerHeight;
+let particles=Array.from({length:80},()=>({
+  x:Math.random()*canvas.width, y:Math.random()*canvas.height,
+  r:Math.random()*2+1, dx:Math.random()-0.5, dy:Math.random()-0.5
+}));
+
+function animate(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  particles.forEach(p=>{
+    p.x+=p.dx; p.y+=p.dy;
+    if(p.x<0||p.x>canvas.width)p.dx*=-1;
+    if(p.y<0||p.y>canvas.height)p.dy*=-1;
+    ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+    ctx.fillStyle="rgba(124,247,255,0.5)"; ctx.fill();
+  });
+  requestAnimationFrame(animate);
+}
+animate();
+window.onresize=()=>{ canvas.width=innerWidth; canvas.height=innerHeight; };
+
+/* THEME */
+function setBG(v){
+  if(v==="1") document.body.style.background="var(--bg1)";
+  if(v==="2") document.body.style.background="var(--bg2)";
+  if(v==="3") document.body.style.background="var(--bg3)";
+}
+
+function setAccent(c){ document.documentElement.style.setProperty("--accent",c); }
+function saveTheme(){ localStorage.setItem("accent", getComputedStyle(document.documentElement).getPropertyValue("--accent")); }
+function loadTheme(){ const a=localStorage.getItem("accent"); if(a) document.documentElement.style.setProperty("--accent",a); }
+
+/* PANIC BUTTON */
+document.addEventListener("keydown",e=>{ if(e.key.toLowerCase()==="p"){window.location.href="https://www.google.com";} });
+
+/* AUDIO */
+const ambient=document.getElementById("ambient");
+let audioOn=false;
+function toggleAudio(){ audioOn=!audioOn; audioOn?ambient.play():ambient.pause(); }
+
+document.getElementById("query").addEventListener("keydown",()=>{ if(audioOn) new Audio("https://assets.mixkit.co/sfx/preview/mixkit-keyboard-click-1124.mp3").play(); });
+</script>
+
+</body>
+</html>
